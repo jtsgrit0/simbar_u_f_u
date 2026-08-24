@@ -1,0 +1,520 @@
+using UnityEngine;
+using UnityEditor;
+using System.IO;
+
+public class SimBarLayout : EditorWindow
+{
+    private float roomSize = 12f;
+    private float wallHeight = 2.5f;
+    private bool hideBottomWalls = false;
+
+    [MenuItem("GameObject/SimBar/Setup Layout")]
+    public static void ShowWindow()
+    {
+        GetWindow<SimBarLayout>("SimBar Layout");
+    }
+
+    private void OnGUI()
+    {
+        GUILayout.Label("SimBar Cozy Room Settings", EditorStyles.boldLabel);
+        roomSize = EditorGUILayout.FloatField("Room Size", roomSize);
+        wallHeight = EditorGUILayout.FloatField("Wall Height", wallHeight);
+        hideBottomWalls = EditorGUILayout.Toggle("Hide Bottom Walls", hideBottomWalls);
+
+        if (GUILayout.Button("Create Cozy Room Layout"))
+        {
+            CreateCozyRoomLayout();
+        }
+    }
+
+    private string MarketPath => "Assets/kenney_mini-market/Models/FBX format";
+    private string ArcadePath => "Assets/kenney_mini-arcade/Models/FBX format";
+    private string ModelPath => "Assets/Model";
+
+    private GameObject LoadPrefab(string relativePath)
+    {
+        string path = relativePath;
+        if (!path.EndsWith(".fbx") && !path.EndsWith(".FBX"))
+        {
+            path += ".fbx";
+        }
+        return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+    }
+
+    private void CreateCozyRoomLayout()
+    {
+        float roomWidth = roomSize;
+        float roomDepth = roomSize;
+        GameObject root = new GameObject("SimBar_CozyRoom");
+        Undo.RegisterCreatedObjectUndo(root, "Create SimBar Layout");
+
+        float hw = roomWidth / 2f;
+        float hd = roomDepth / 2f;
+
+        // Floor tiles
+        GameObject floorParent = new GameObject("Floor");
+        floorParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(floorParent, "Create Floor");
+
+        GameObject floorPrefab = LoadPrefab(Path.Combine(ArcadePath, "floor"));
+        if (floorPrefab == null)
+        {
+            floorPrefab = LoadPrefab(Path.Combine(MarketPath, "floor"));
+        }
+
+        if (floorPrefab != null)
+        {
+            Bounds floorBounds = GetPrefabBounds(floorPrefab);
+            float tileSize = floorBounds.size.x;
+            int tilesX = Mathf.RoundToInt(roomWidth / tileSize);
+            int tilesZ = Mathf.RoundToInt(roomDepth / tileSize);
+
+            for (int x = 0; x < tilesX; x++)
+            {
+                for (int z = 0; z < tilesZ; z++)
+                {
+                    GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(floorPrefab);
+                    tile.name = "Floor_" + x + "_" + z;
+                    tile.transform.SetParent(floorParent.transform);
+                    tile.transform.localPosition = new Vector3(x * tileSize - hw + tileSize / 2f, 0f, z * tileSize - hd + tileSize / 2f);
+                    Undo.RegisterCreatedObjectUndo(tile, "Place Floor Tile");
+                }
+            }
+        }
+
+        // Walls
+        GameObject wallsParent = new GameObject("Walls");
+        wallsParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(wallsParent, "Create Walls");
+
+        GameObject wallPrefab = LoadPrefab(Path.Combine(ArcadePath, "wall"));
+        GameObject cornerPrefab = LoadPrefab(Path.Combine(ArcadePath, "wall-corner"));
+
+        if (wallPrefab == null)
+        {
+            wallPrefab = LoadPrefab(Path.Combine(MarketPath, "wall"));
+        }
+        if (cornerPrefab == null)
+        {
+            cornerPrefab = LoadPrefab(Path.Combine(MarketPath, "wall-corner"));
+        }
+
+        if (wallPrefab != null)
+        {
+            Bounds wallBounds = GetPrefabBounds(wallPrefab);
+            float wallWidth = wallBounds.size.x;
+            float wallDepth = wallBounds.size.z;
+            float wallOriginalHeight = wallBounds.size.y;
+
+            if (hideBottomWalls)
+            {
+                PlaceWallLine(wallsParent, wallPrefab, "Wall_Back", -hw, hd + wallDepth / 2f, roomWidth, 0f, 180f, wallHeight, wallOriginalHeight);
+                PlaceWallLine(wallsParent, wallPrefab, "Wall_Right", hw + wallDepth / 2f, -hd, roomDepth, 0f, -90f, wallHeight, wallOriginalHeight);
+            }
+            else
+            {
+                PlaceWallLine(wallsParent, wallPrefab, "Wall_Front", -hw, -hd - wallDepth / 2f, roomWidth, 0f, 0f, wallHeight, wallOriginalHeight);
+                PlaceWallLine(wallsParent, wallPrefab, "Wall_Back", -hw, hd + wallDepth / 2f, roomWidth, 0f, 180f, wallHeight, wallOriginalHeight);
+                PlaceWallLine(wallsParent, wallPrefab, "Wall_Left", -hw - wallDepth / 2f, -hd, roomDepth, 0f, 90f, wallHeight, wallOriginalHeight);
+                PlaceWallLine(wallsParent, wallPrefab, "Wall_Right", hw + wallDepth / 2f, -hd, roomDepth, 0f, -90f, wallHeight, wallOriginalHeight);
+            }
+        }
+
+        // Corners
+        GameObject cornersParent = new GameObject("Corners");
+        cornersParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(cornersParent, "Create Corners");
+
+        if (cornerPrefab != null)
+        {
+            Bounds cornerBounds = GetPrefabBounds(cornerPrefab);
+            float cornerOriginalHeight = cornerBounds.size.y;
+
+            if (hideBottomWalls)
+            {
+                PlaceCorner(cornersParent, cornerPrefab, "Corner_BR", hw, 0f, hd, wallHeight, cornerOriginalHeight);
+                PlaceCorner(cornersParent, cornerPrefab, "Corner_BL", -hw, 0f, hd, wallHeight, cornerOriginalHeight);
+            }
+            else
+            {
+                PlaceCorner(cornersParent, cornerPrefab, "Corner_FL", -hw, 0f, -hd, wallHeight, cornerOriginalHeight);
+                PlaceCorner(cornersParent, cornerPrefab, "Corner_FR", hw, 0f, -hd, wallHeight, cornerOriginalHeight);
+                PlaceCorner(cornersParent, cornerPrefab, "Corner_BL", -hw, 0f, hd, wallHeight, cornerOriginalHeight);
+                PlaceCorner(cornersParent, cornerPrefab, "Corner_BR", hw, 0f, hd, wallHeight, cornerOriginalHeight);
+            }
+        }
+
+        // Deco Columns
+        GameObject decoParent = new GameObject("Deco");
+        decoParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(decoParent, "Create Deco");
+
+        GameObject columnPrefab = LoadPrefab(Path.Combine(MarketPath, "column"));
+        if (columnPrefab == null)
+        {
+            columnPrefab = LoadPrefab(Path.Combine(ArcadePath, "column"));
+        }
+
+        if (columnPrefab != null)
+        {
+            Bounds colBounds = GetPrefabBounds(columnPrefab);
+            float colY = colBounds.extents.y;
+            Vector3[] positions = {
+                new Vector3(-hw + 1f, colY, -hd + 1f),
+                new Vector3(hw - 1f, colY, -hd + 1f),
+                new Vector3(-hw + 1f, colY, hd - 1f),
+                new Vector3(hw - 1f, colY, hd - 1f)
+            };
+
+            for (int i = 0; i < positions.Length; i++)
+            {
+                PlaceMachine(decoParent, columnPrefab, "Column_" + (i + 1), positions[i].x, 0f, positions[i].z, 0f);
+            }
+        }
+
+        // Bar Counter (back wall center)
+        GameObject barParent = new GameObject("BarCounter");
+        barParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(barParent, "Create BarCounter");
+
+        float barZ = hideBottomWalls ? hd - 1.5f : hd - 0.5f;
+        CreateBarCounter(barParent, 0f, 0f, barZ, 0f, roomWidth);
+
+        // Stage (front wall center)
+        GameObject stageParent = new GameObject("Stage");
+        stageParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(stageParent, "Create Stage");
+
+        float stageZ = hideBottomWalls ? -hd + 1.5f : -hd + 0.5f;
+        CreateStage(stageParent, 0f, 0f, stageZ, 0f);
+
+        // Tables (center area)
+        GameObject tablesParent = new GameObject("Tables");
+        tablesParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(tablesParent, "Create Tables");
+
+        CreateTableSet(tablesParent, roomWidth, roomDepth);
+
+        // Customer Spawn Point
+        GameObject spawn = new GameObject("CustomerSpawnPoint");
+        spawn.transform.SetParent(root.transform);
+        spawn.transform.localPosition = new Vector3(-hw + 2f, 0f, hd - 2f);
+        spawn.AddComponent<CustomerSpawner>();
+        Undo.RegisterCreatedObjectUndo(spawn, "Create SpawnPoint");
+
+        // Customer Exit Point
+        GameObject exit = new GameObject("CustomerExitPoint");
+        exit.transform.SetParent(root.transform);
+        exit.transform.localPosition = new Vector3(hw - 2f, 0f, hd - 2f);
+        Undo.RegisterCreatedObjectUndo(exit, "Create ExitPoint");
+
+        // Player
+        GameObject player = new GameObject("Player");
+        player.transform.SetParent(root.transform);
+        player.transform.localPosition = new Vector3(0f, 0f, hd - 3f);
+        player.tag = "Player";
+        Undo.RegisterCreatedObjectUndo(player, "Create Player");
+
+        CharacterController cc = player.AddComponent<CharacterController>();
+        cc.height = 2f;
+        cc.center = new Vector3(0f, 1f, 0f);
+
+        PlayerController pc = player.AddComponent<PlayerController>();
+        pc.moveSpeed = 4f;
+        pc.rotateSpeed = 10f;
+
+        UnityEngine.InputSystem.PlayerInput pi = player.AddComponent<UnityEngine.InputSystem.PlayerInput>();
+        pi.actions = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>("Assets/InputSystem_Actions.inputactions");
+        pi.uiInputModule = null;
+
+        CapsuleCollider capsule = player.AddComponent<CapsuleCollider>();
+        capsule.height = 2f;
+        capsule.center = new Vector3(0f, 1f, 0f);
+
+        // Lights
+        GameObject lightsParent = new GameObject("WarmLights");
+        lightsParent.transform.SetParent(root.transform);
+        Undo.RegisterCreatedObjectUndo(lightsParent, "Create Lights");
+
+        CreateWarmLight(lightsParent.transform, new Vector3(0f, 3f, 0f), 1.8f, 12f);
+        CreateWarmLight(lightsParent.transform, new Vector3(-hw + 2f, 2.5f, 0f), 1.2f, 9f);
+        CreateWarmLight(lightsParent.transform, new Vector3(hw - 2f, 2.5f, 0f), 1.2f, 9f);
+        CreateWarmLight(lightsParent.transform, new Vector3(0f, 2f, hd - 2f), 1f, 8f);
+
+        Selection.activeGameObject = root;
+        SetupSceneView();
+        SetupGameCamera();
+        Debug.Log("SimBar cozy room layout created successfully!");
+    }
+
+    private void CreateBarCounter(GameObject parent, float x, float y, float z, float rotY, float roomWidth)
+    {
+        GameObject bar = new GameObject("BarCounter");
+        bar.transform.SetParent(parent.transform);
+        bar.transform.localPosition = new Vector3(x, y, z);
+        bar.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+        bar.AddComponent<BoxCollider>();
+        bar.AddComponent<BarCounter>();
+        Undo.RegisterCreatedObjectUndo(bar, "Create BarCounter");
+
+        var floorModel = LoadPrefab(Path.Combine(MarketPath, "floor"));
+        if (floorModel != null)
+        {
+            GameObject floor = (GameObject)PrefabUtility.InstantiatePrefab(floorModel, bar.transform);
+            floor.transform.localPosition = new Vector3(0f, 0.2f, 0f);
+            floor.transform.localScale = Vector3.one * 1.5f;
+            Undo.RegisterCreatedObjectUndo(floor, "Place Bar Floor");
+        }
+
+        var shelfModel = LoadPrefab(Path.Combine(MarketPath, "shelf-boxes"));
+        if (shelfModel != null)
+        {
+            GameObject shelf = (GameObject)PrefabUtility.InstantiatePrefab(shelfModel, bar.transform);
+            shelf.transform.localPosition = new Vector3(0f, 0.8f, -0.4f);
+            Undo.RegisterCreatedObjectUndo(shelf, "Place Bar Shelf");
+        }
+
+        var freezerModel = LoadPrefab(Path.Combine(MarketPath, "freezer"));
+        if (freezerModel != null)
+        {
+            GameObject freezer = (GameObject)PrefabUtility.InstantiatePrefab(freezerModel, bar.transform);
+            freezer.transform.localPosition = new Vector3(-roomWidth * 0.25f, 0.5f, 0f);
+            Undo.RegisterCreatedObjectUndo(freezer, "Place Bar Freezer");
+        }
+
+        var cashModel = LoadPrefab(Path.Combine(MarketPath, "cash-register"));
+        if (cashModel != null)
+        {
+            GameObject cash = (GameObject)PrefabUtility.InstantiatePrefab(cashModel, bar.transform);
+            cash.transform.localPosition = new Vector3(roomWidth * 0.25f, 0.6f, 0.2f);
+            Undo.RegisterCreatedObjectUndo(cash, "Place CashRegister");
+        }
+    }
+
+    private void CreateStage(GameObject parent, float x, float y, float z, float rotY)
+    {
+        GameObject stage = new GameObject("Stage");
+        stage.transform.SetParent(parent.transform);
+        stage.transform.localPosition = new Vector3(x, y, z);
+        stage.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+        stage.AddComponent<Stage>();
+        Undo.RegisterCreatedObjectUndo(stage, "Create Stage");
+
+        var guitarModel = LoadPrefab(Path.Combine(ModelPath, "Guitar Playing"));
+        if (guitarModel != null)
+        {
+            GameObject guitar = (GameObject)PrefabUtility.InstantiatePrefab(guitarModel, stage.transform);
+            guitar.transform.localPosition = new Vector3(-0.8f, 0f, -0.5f);
+            guitar.transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            Undo.RegisterCreatedObjectUndo(guitar, "Place GuitarPerformer");
+        }
+
+        var singingModel = LoadPrefab(Path.Combine(ModelPath, "Singing"));
+        if (singingModel != null)
+        {
+            GameObject singer = (GameObject)PrefabUtility.InstantiatePrefab(singingModel, stage.transform);
+            singer.transform.localPosition = new Vector3(0.8f, 0f, -0.5f);
+            singer.transform.localRotation = Quaternion.Euler(0f, -30f, 0f);
+            Undo.RegisterCreatedObjectUndo(singer, "Place Singer");
+        }
+
+        var floorModel = LoadPrefab(Path.Combine(ArcadePath, "floor"));
+        if (floorModel != null)
+        {
+            GameObject stageFloor = (GameObject)PrefabUtility.InstantiatePrefab(floorModel, stage.transform);
+            stageFloor.transform.localPosition = new Vector3(0f, -0.1f, 0.3f);
+            stageFloor.transform.localScale = Vector3.one * 2f;
+            Undo.RegisterCreatedObjectUndo(stageFloor, "Place StageFloor");
+        }
+    }
+
+    private void CreateTableSet(GameObject parent, float roomWidth, float roomDepth)
+    {
+        var tableModel = LoadPrefab(Path.Combine(ArcadePath, "air-hockey"));
+        if (tableModel == null)
+        {
+            tableModel = LoadPrefab(Path.Combine(MarketPath, "display-bread"));
+        }
+
+        Vector3[] positions = {
+            new Vector3(-roomWidth * 0.25f, 0f, -roomDepth * 0.15f),
+            new Vector3(roomWidth * 0.25f, 0f, -roomDepth * 0.15f),
+            new Vector3(-roomWidth * 0.25f, 0f, roomDepth * 0.15f),
+            new Vector3(roomWidth * 0.25f, 0f, roomDepth * 0.15f)
+        };
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            GameObject table = new GameObject("Table_" + (i + 1));
+            table.transform.SetParent(parent.transform);
+            table.transform.localPosition = positions[i];
+            table.AddComponent<Table>();
+            table.AddComponent<BoxCollider>();
+            Undo.RegisterCreatedObjectUndo(table, "Create Table");
+
+            if (tableModel != null)
+            {
+                GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(tableModel, table.transform);
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localScale = Vector3.one * 0.8f;
+                Undo.RegisterCreatedObjectUndo(model, "Place TableModel");
+            }
+        }
+    }
+
+    private void SetupGameCamera()
+    {
+        Camera mainCamera = Camera.main;
+        if (mainCamera == null)
+        {
+            GameObject camObj = new GameObject("MainCamera");
+            camObj.tag = "MainCamera";
+            mainCamera = camObj.AddComponent<Camera>();
+            camObj.AddComponent<AudioListener>();
+        }
+
+        mainCamera.orthographic = true;
+        mainCamera.orthographicSize = Mathf.Max(roomSize, roomSize) * 0.6f;
+        mainCamera.nearClipPlane = 0.1f;
+        mainCamera.farClipPlane = 50f;
+        mainCamera.clearFlags = CameraClearFlags.SolidColor;
+        mainCamera.backgroundColor = new Color(0.12f, 0.1f, 0.14f);
+
+        float hw = roomSize / 2f;
+        float hd = roomSize / 2f;
+        float dist = Mathf.Max(roomSize, roomSize) * 1.3f;
+        Vector3 roomCenter = new Vector3(0f, wallHeight * 0.35f, 0f);
+
+        mainCamera.transform.rotation = Quaternion.Euler(35f, 45f, 0f);
+        mainCamera.transform.position = roomCenter - mainCamera.transform.forward * dist;
+
+        if (mainCamera.gameObject.GetComponent<AudioListener>() == null)
+        {
+            mainCamera.gameObject.AddComponent<AudioListener>();
+        }
+
+        Selection.activeGameObject = mainCamera.gameObject;
+    }
+
+    private void SetupSceneView()
+    {
+        SceneView sceneView = SceneView.lastActiveSceneView;
+        if (sceneView == null) return;
+
+        float hw = roomSize / 2f;
+        float hd = roomSize / 2f;
+        float maxDim = Mathf.Max(roomSize, roomSize);
+        float dist = maxDim * 1.3f;
+        Vector3 roomCenter = new Vector3(0f, wallHeight * 0.35f, 0f);
+
+        sceneView.pivot = roomCenter;
+        sceneView.size = dist;
+        sceneView.rotation = Quaternion.Euler(35f, 45f, 0f);
+        sceneView.orthographic = true;
+        sceneView.Repaint();
+    }
+
+    private Bounds GetPrefabBounds(GameObject prefab)
+    {
+        Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) return new Bounds(Vector3.zero, Vector3.one);
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+        {
+            bounds.Encapsulate(renderers[i].bounds);
+        }
+        return bounds;
+    }
+
+    private void PlaceWallLine(GameObject parent, GameObject prefab, string baseName, float startX, float startZ, float length, float y, float rotY, float height, float originalHeight)
+    {
+        Bounds wallBounds = GetPrefabBounds(prefab);
+        float wallWidth = wallBounds.size.x;
+        int count = Mathf.Max(1, Mathf.RoundToInt(length / wallWidth));
+
+        for (int i = 0; i < count; i++)
+        {
+            float x = startX;
+            float z = startZ;
+            if (rotY == 0f || rotY == 180f)
+            {
+                x = startX + (i + 0.5f) * wallWidth;
+            }
+            else
+            {
+                z = startZ + (i + 0.5f) * wallWidth;
+            }
+            PlaceWall(parent, prefab, baseName + "_" + i, x, y, z, height, rotY, 0f, originalHeight);
+        }
+    }
+
+    private void PlaceWall(GameObject parent, GameObject prefab, string name, float x, float y, float z, float height, float rotY, float rotZ, float originalHeight)
+    {
+        if (prefab == null) return;
+        GameObject wall = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        wall.name = name;
+        wall.transform.SetParent(parent.transform);
+        wall.transform.localPosition = new Vector3(x, y, z);
+        wall.transform.localRotation = Quaternion.Euler(0f, rotY, rotZ);
+        float scaleY = originalHeight > 0.001f ? height / originalHeight : 1f;
+        wall.transform.localScale = new Vector3(1f, scaleY, 1f);
+
+        Renderer renderer = wall.GetComponentInChildren<Renderer>();
+        if (renderer != null)
+        {
+            Bounds b = renderer.bounds;
+            wall.transform.localPosition = new Vector3(x, y - b.min.y, z);
+        }
+
+        Undo.RegisterCreatedObjectUndo(wall, "Place Wall");
+    }
+
+    private void PlaceCorner(GameObject parent, GameObject prefab, string name, float x, float y, float z, float height, float originalHeight)
+    {
+        if (prefab == null) return;
+        GameObject corner = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        corner.name = name;
+        corner.transform.SetParent(parent.transform);
+        corner.transform.localPosition = new Vector3(x, y, z);
+        float scaleY = originalHeight > 0.001f ? height / originalHeight : 1f;
+        corner.transform.localScale = new Vector3(1f, scaleY, 1f);
+        Undo.RegisterCreatedObjectUndo(corner, "Place Corner");
+    }
+
+    private void PlaceMachine(GameObject parent, GameObject prefab, string name, float x, float y, float z, float rotY)
+    {
+        if (prefab == null)
+        {
+            Debug.LogWarning("Prefab not found for: " + name);
+            return;
+        }
+        GameObject machine = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        machine.name = name;
+        machine.transform.SetParent(parent.transform);
+        machine.transform.localPosition = new Vector3(x, y, z);
+        machine.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+
+        Renderer renderer = machine.GetComponentInChildren<Renderer>();
+        if (renderer != null)
+        {
+            Bounds b = renderer.bounds;
+            machine.transform.localPosition = new Vector3(x, y - b.min.y, z);
+        }
+
+        Undo.RegisterCreatedObjectUndo(machine, "Place Machine");
+    }
+
+    private void CreateWarmLight(Transform parent, Vector3 localPos, float intensity, float range)
+    {
+        GameObject light = new GameObject("WarmLight");
+        light.transform.SetParent(parent);
+        light.transform.localPosition = localPos;
+        Light lt = light.AddComponent<Light>();
+        lt.type = LightType.Point;
+        lt.color = new Color(1f, 0.85f, 0.6f);
+        lt.intensity = intensity;
+        lt.range = range;
+        lt.shadows = LightShadows.Soft;
+        Undo.RegisterCreatedObjectUndo(light, "Create WarmLight");
+    }
+}
