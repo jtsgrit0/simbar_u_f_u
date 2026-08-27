@@ -30,7 +30,15 @@ public class Customer : MonoBehaviour
 
     private void Update()
     {
-        if (!agent.isOnNavMesh) return;
+        if (agent == null)
+        {
+            return;
+        }
+
+        if (!agent.isOnNavMesh)
+        {
+            return;
+        }
 
         switch (currentState)
         {
@@ -80,10 +88,57 @@ public class Customer : MonoBehaviour
     public void EnterPub(Transform entryPoint, Table table)
     {
         assignedTable = table;
+
+        if (agent == null)
+        {
+            agent = GetComponent<NavMeshAgent>();
+        }
+
+        if (agent == null)
+        {
+            return;
+        }
+
+        agent.enabled = true;
         transform.position = entryPoint.position;
-        targetSeat = table.seatTransform;
-        agent.SetDestination(targetSeat.position);
+        EnsureAgentOnNavMesh(transform.position);
+
+        if (table != null)
+        {
+            table.EnsureSeatTransform();
+            targetSeat = table.seatTransform;
+        }
+
+        Vector3 destination = targetSeat != null ? targetSeat.position : entryPoint.position + new Vector3(2f, 0f, 0f);
+        if (!EnsureAgentOnNavMesh(destination))
+        {
+            return;
+        }
+
+        agent.SetDestination(destination);
         currentState = CustomerState.Entering;
+    }
+
+    private bool EnsureAgentOnNavMesh(Vector3 worldPosition)
+    {
+        if (agent == null)
+        {
+            return false;
+        }
+
+        if (agent.isOnNavMesh)
+        {
+            return true;
+        }
+
+        if (NavMesh.SamplePosition(worldPosition, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+        {
+            agent.enabled = true;
+            agent.Warp(hit.position);
+            return true;
+        }
+
+        return false;
     }
 
     public void PlaceOrder(DrinkData drink)
@@ -103,7 +158,11 @@ public class Customer : MonoBehaviour
     public void Leave(bool satisfied)
     {
         currentState = CustomerState.Leaving;
-        agent.SetDestination(GameManager.Instance.transform.position);
+
+        if (agent != null && GameManager.Instance != null)
+        {
+            agent.SetDestination(GameManager.Instance.transform.position);
+        }
 
         if (assignedTable != null)
         {
@@ -111,16 +170,27 @@ public class Customer : MonoBehaviour
             assignedTable = null;
         }
 
-        float tip = satisfied ? desiredDrink.price * (0.1f + satisfaction * 0.2f) : 0f;
-        GameManager.Instance.money += desiredDrink.price + tip;
-
-        if (!satisfied)
+        if (desiredDrink == null)
         {
-            GameManager.Instance.reputation = Mathf.Max(0, GameManager.Instance.reputation - 1);
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.reputation = Mathf.Max(0, GameManager.Instance.reputation - 1);
+            }
+            return;
         }
-        else
+
+        float tip = satisfied ? desiredDrink.price * (0.1f + satisfaction * 0.2f) : 0f;
+        if (GameManager.Instance != null)
         {
-            GameManager.Instance.reputation += 1;
+            GameManager.Instance.money += desiredDrink.price + tip;
+            if (!satisfied)
+            {
+                GameManager.Instance.reputation = Mathf.Max(0, GameManager.Instance.reputation - 1);
+            }
+            else
+            {
+                GameManager.Instance.reputation += 1;
+            }
         }
     }
 

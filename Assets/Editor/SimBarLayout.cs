@@ -118,6 +118,7 @@ public class SimBarLayout : EditorWindow
                 PlaceWallLine(wallsParent, wallPrefab, "Wall_Left", -hw - wallDepth / 2f, -hd, roomDepth, 0f, 90f, wallHeight, wallOriginalHeight);
                 PlaceWallLine(wallsParent, wallPrefab, "Wall_Right", hw + wallDepth / 2f, -hd, roomDepth, 0f, -90f, wallHeight, wallOriginalHeight);
             }
+
         }
 
         // Corners
@@ -194,6 +195,8 @@ public class SimBarLayout : EditorWindow
         Undo.RegisterCreatedObjectUndo(tablesParent, "Create Tables");
 
         CreateTableSet(tablesParent, roomWidth, roomDepth);
+
+        PlaceRiggedCharacterModels(root.transform, roomWidth, roomDepth);
 
         // Customer Spawn Point
         GameObject spawn = new GameObject("CustomerSpawnPoint");
@@ -502,6 +505,74 @@ public class SimBarLayout : EditorWindow
         }
 
         Undo.RegisterCreatedObjectUndo(machine, "Place Machine");
+    }
+
+    private void PlaceRiggedCharacterModels(Transform root, float roomWidth, float roomDepth)
+    {
+        string[] modelPaths = Directory.GetFiles(ModelPath, "*.fbx", SearchOption.TopDirectoryOnly);
+        if (modelPaths.Length == 0)
+        {
+            return;
+        }
+
+        Vector3[] positions =
+        {
+            new Vector3(-roomWidth * 0.38f, 0f, roomDepth * 0.28f),
+            new Vector3(-roomWidth * 0.12f, 0f, roomDepth * 0.34f),
+            new Vector3(roomWidth * 0.15f, 0f, roomDepth * 0.30f),
+            new Vector3(roomWidth * 0.38f, 0f, roomDepth * 0.18f),
+            new Vector3(-roomWidth * 0.38f, 0f, -roomDepth * 0.16f),
+            new Vector3(-roomWidth * 0.12f, 0f, -roomDepth * 0.22f),
+            new Vector3(roomWidth * 0.15f, 0f, -roomDepth * 0.18f),
+            new Vector3(roomWidth * 0.38f, 0f, -roomDepth * 0.28f)
+        };
+
+        int index = 0;
+        foreach (var path in modelPaths)
+        {
+            string fileName = Path.GetFileNameWithoutExtension(path);
+            if (string.Equals(fileName, "Guitar Playing", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Singing", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "gibson", System.StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (index >= positions.Length)
+            {
+                break;
+            }
+
+            GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path.Replace('\\', '/'));
+            if (asset == null)
+            {
+                continue;
+            }
+
+            GameObject character = (GameObject)PrefabUtility.InstantiatePrefab(asset, root);
+            character.name = fileName;
+            character.transform.localPosition = positions[index];
+            character.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            character.transform.localScale = Vector3.one * 1.05f;
+            Undo.RegisterCreatedObjectUndo(character, "Place Character FBX");
+
+            if (string.Equals(fileName, "Casual", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Casual2", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Adventurer", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Beach", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Farmer", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "King", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Punk", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Suit", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Spacesuit", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Swat", System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Worker", System.StringComparison.OrdinalIgnoreCase))
+            {
+                character.transform.localScale = new Vector3(1f, 1f, 1f);
+            }
+
+            index++;
+        }
     }
 
     private void CreateWarmLight(Transform parent, Vector3 localPos, float intensity, float range)

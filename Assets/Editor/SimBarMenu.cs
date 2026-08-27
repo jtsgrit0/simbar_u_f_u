@@ -16,91 +16,15 @@ public static class SimBarMenu
     [MenuItem("GameObject/SimBar/Setup Isometric Scene", false, 10)]
     private static void SetupIsometricScene(MenuCommand menuCommand)
     {
-        GameObject root = new GameObject("SimBar_IsometricScene");
-        GameObjectUtility.SetParentAndAlign(root, menuCommand.context as GameObject);
-
-        GameObject cameraRig = new GameObject("CameraRig");
-        cameraRig.transform.SetParent(root.transform);
-        cameraRig.transform.localPosition = new Vector3(0, 12f, -12f);
-        cameraRig.transform.localRotation = Quaternion.Euler(35.264f, 45f, 0f);
-
-        Camera cam = cameraRig.AddComponent<Camera>();
-        cam.orthographic = true;
-        cam.orthographicSize = 7f;
-        cam.backgroundColor = new Color(0.12f, 0.1f, 0.14f);
-        cam.cullingMask = ~0;
-
-        GameObject light = new GameObject("DirectionalLight");
-        light.transform.SetParent(cameraRig.transform);
-        light.transform.localRotation = Quaternion.Euler(50f, -30f, 0f);
-        Light lt = light.AddComponent<Light>();
-        lt.type = LightType.Directional;
-        lt.color = new Color(1f, 0.95f, 0.85f);
-        lt.intensity = 1.2f;
-        lt.shadows = LightShadows.Soft;
-
-        Selection.activeGameObject = cameraRig;
+        // This method is intentionally disabled to avoid duplicating the cozy room layout.
+        Debug.Log("Scene-object generation is disabled. Use the cozy room layout as the single source of environment construction.");
     }
 
     [MenuItem("GameObject/SimBar/Create Cozy Room (Square Isometric)", false, 11)]
     private static void CreateCozyRoom(MenuCommand menuCommand)
     {
-        GameObject room = new GameObject("CozyRoom_Square");
-        GameObjectUtility.SetParentAndAlign(room, menuCommand.context as GameObject);
-
-        float mapSize = 12f;
-        float wallHeight = 2.5f;
-        float thickness = 0.2f;
-
-        GameObject floor = new GameObject("Floor");
-        floor.transform.SetParent(room.transform);
-        floor.transform.localPosition = Vector3.zero;
-        floor.transform.localScale = new Vector3(mapSize, 0.1f, mapSize);
-        floor.AddComponent<BoxCollider>();
-
-        GameObject walls = new GameObject("Walls");
-        walls.transform.SetParent(room.transform);
-
-        CreateWall(walls.transform, new Vector3(0, wallHeight / 2f, -mapSize / 2f), new Vector3(mapSize + thickness * 2, wallHeight, thickness), "Wall_Back");
-        CreateWall(walls.transform, new Vector3(0, wallHeight / 2f, mapSize / 2f), new Vector3(mapSize + thickness * 2, wallHeight, thickness), "Wall_Front");
-        CreateWall(walls.transform, new Vector3(-mapSize / 2f, wallHeight / 2f, 0), new Vector3(thickness, wallHeight, mapSize), "Wall_Left");
-        CreateWall(walls.transform, new Vector3(mapSize / 2f, wallHeight / 2f, 0), new Vector3(thickness, wallHeight, mapSize), "Wall_Right");
-
-        GameObject bar = CreateBarCounterInternal();
-        bar.transform.SetParent(room.transform);
-        bar.transform.localPosition = new Vector3(0, 0, -mapSize / 2f + 1f);
-        bar.transform.localScale = Vector3.one * 1.1f;
-
-        GameObject stage = CreateStageInternal();
-        stage.transform.SetParent(room.transform);
-        stage.transform.localPosition = new Vector3(0, 0, mapSize / 2f - 1.5f);
-        stage.transform.localScale = Vector3.one * 1.2f;
-
-        GameObject tables = new GameObject("Tables");
-        tables.transform.SetParent(room.transform);
-        CreateTableSetInternal(tables.transform, mapSize);
-
-        GameObject spawn = new GameObject("CustomerSpawnPoint");
-        spawn.transform.SetParent(room.transform);
-        spawn.transform.localPosition = new Vector3(-mapSize / 2f + 1f, 0, mapSize / 2f - 1f);
-        spawn.AddComponent<CustomerSpawner>();
-
-        GameObject exit = new GameObject("CustomerExitPoint");
-        exit.transform.SetParent(room.transform);
-        exit.transform.localPosition = new Vector3(mapSize / 2f - 1f, 0, mapSize / 2f - 1f);
-
-        GameObject lights = new GameObject("WarmLights");
-        lights.transform.SetParent(room.transform);
-        CreateWarmLight(lights.transform, new Vector3(0, 3f, 0), 1.8f, 12f);
-        CreateWarmLight(lights.transform, new Vector3(-3f, 2.5f, -3f), 1.2f, 9f);
-        CreateWarmLight(lights.transform, new Vector3(3f, 2.5f, 3f), 1.2f, 9f);
-        CreateWarmLight(lights.transform, new Vector3(0, 2f, 0), 0.8f, 14f);
-
-        GameObject deco = new GameObject("Deco");
-        deco.transform.SetParent(room.transform);
-        CreateDecoColumnsInternal(deco.transform);
-
-        Selection.activeGameObject = room;
+        // This method is intentionally disabled to avoid duplicating the cozy room layout.
+        Debug.Log("Cozy room generation is handled by SimBarLayout, which is the single environment layout source.");
     }
 
     private static void CreateWall(Transform parent, Vector3 pos, Vector3 size, string name)

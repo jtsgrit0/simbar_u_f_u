@@ -39,9 +39,8 @@ public class UIManager : MonoBehaviour
 
         LoadKenneySprites();
         CreateCanvasIfMissing();
-        CreateHUDIfMissing();
+        // The screenshot-style UI is created by BarUIBuilder and the generic HUD is intentionally disabled to avoid duplicate overlays.
         CreateOrderNotificationIfMissing();
-        CreateMusicPlayerIfMissing();
     }
 
     private void LoadKenneySprites()
@@ -67,6 +66,11 @@ public class UIManager : MonoBehaviour
         if (orderNotificationPanel != null)
         {
             orderNotificationPanel.SetActive(false);
+        }
+
+        if (musicPlayerPanel != null)
+        {
+            musicPlayerPanel.SetActive(false);
         }
     }
 

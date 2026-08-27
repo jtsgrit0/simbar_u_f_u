@@ -11,6 +11,11 @@ public class BarCounter : MonoBehaviour
 
     private List<Customer> waitingCustomers = new List<Customer>();
 
+    private void Awake()
+    {
+        customerLayer = LayerMask.GetMask("Default");
+    }
+
     private void Update()
     {
     }
@@ -27,7 +32,10 @@ public class BarCounter : MonoBehaviour
                 if (customer.desiredDrink != null)
                 {
                     customer.ReceiveDrink();
-                    AudioManager.Instance.PlaySFX(customer.desiredDrink.serveSound);
+                    if (AudioManager.Instance != null)
+                    {
+                        AudioManager.Instance.PlaySFX(customer.desiredDrink.serveSound);
+                    }
                     break;
                 }
             }
